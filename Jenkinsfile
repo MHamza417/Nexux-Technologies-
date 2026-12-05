@@ -323,7 +323,7 @@ pipeline {
                         message: "IntelliSecOps Pipeline SUCCESS - Build #${env.BUILD_NUMBER} - ${env.BUILD_URL}"
                     )
                 } catch (err) {
-                    echo "Slack notification failed: ${err}"
+                    echo "Slack notification skipped: ${err.getMessage()}"
                 }
             }
         }
