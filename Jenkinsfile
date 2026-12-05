@@ -274,7 +274,7 @@ pipeline {
                 sshagent(credentials: ['app-server-ssh']) {
                     sh '''
                         set -e
-                        ssh -o StrictHostKeyChecking=accept-new ubuntu@13.63.222.33 \
+                        ssh -o StrictHostKeyChecking=accept-new ubuntu@16.178.199.228 \
                             'cd /home/ubuntu/Nexux-Technologies- && git pull --ff-only origin main && docker compose build backend frontend && docker compose up -d --no-deps --force-recreate backend frontend && docker image prune -f'
                     '''
                 }
