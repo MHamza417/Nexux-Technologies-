@@ -31,6 +31,24 @@ class TargetValidationTests(TestCase):
         with self.assertRaises(scan_security.UnsafeTarget):
             scan_security.validate_website_target("https://example.com")
 
+    @patch("api.scan_security.dns.resolver.resolve")
+    def test_website_target_rejects_private_and_metadata_addresses(self, resolve):
+        for address in (
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.16.0.1",
+            "172.31.255.254",
+            "192.168.1.1",
+            "169.254.169.254",
+        ):
+            with self.subTest(address=address):
+                resolve.side_effect = [
+                    [SimpleNamespace(address=address)],
+                    scan_security.dns.resolver.NoAnswer(),
+                ]
+                with self.assertRaises(scan_security.UnsafeTarget):
+                    scan_security.validate_website_target("https://example.com")
+
     def test_website_target_rejects_ip_literals_and_invalid_schemes(self):
         for target in ("http://127.0.0.1", "file://example.com/report"):
             with self.subTest(target=target), self.assertRaises(scan_security.UnsafeTarget):
@@ -1027,6 +1045,33 @@ class JenkinsPipelineConfigTests(TestCase):
     def test_http_jenkins_url_is_rejected_by_default(self):
         with self.assertRaisesRegex(PipelineUnavailable, "HTTPS URL"):
             trigger_scan_pipeline(self.scan)
+
+    @override_settings(
+        SCAN_WORKER_ISOLATED=True,
+        JENKINS_URL="https://jenkins.example",
+        JENKINS_SCAN_JOB="IntelliSecOps/Scan",
+        JENKINS_USER="scanner",
+        JENKINS_API_TOKEN="jenkins-token",
+        SCAN_PIPELINE_TOKEN="callback-token",
+    )
+    def test_missing_jenkins_settings_are_named_without_exposing_values(self):
+        names = (
+            "JENKINS_URL",
+            "JENKINS_SCAN_JOB",
+            "JENKINS_USER",
+            "JENKINS_API_TOKEN",
+            "SCAN_PIPELINE_TOKEN",
+        )
+        for name in names:
+            with self.subTest(name=name), override_settings(**{name: ""}):
+                with self.assertRaises(PipelineUnavailable) as raised:
+                    trigger_scan_pipeline(self.scan)
+                self.assertEqual(
+                    str(raised.exception),
+                    f"Jenkins scan pipeline configuration is missing required variables: {name}.",
+                )
+                self.assertNotIn("jenkins-token", str(raised.exception))
+                self.assertNotIn("callback-token", str(raised.exception))
 
     @override_settings(
         SCAN_WORKER_ISOLATED=True,

@@ -105,7 +105,7 @@ function Contact() {
                 </div>
                 <div className="info-body">
                   <span className="info-label">SOC Hotline (24/7)</span>
-                  <strong className="info-val">+92 3191073635</strong>
+                  <strong className="info-val">+92 319 1073635</strong>
                 </div>
               </div>
 

@@ -14,7 +14,7 @@ function Hero() {
 
   const logs = [
     { type: "init", text: "[DEVSECOPS] Initializing automated security baseline..." },
-    { type: "zap", text: "[ZAP SCAN] Inspecting target: http://16.178.199.228/ [RUNNING]" },
+    { type: "zap", text: "[ZAP SCAN] Inspecting target: http://3.105.37.137/ [RUNNING]" },
     { type: "sqlmap", text: "[SQLMAP] Auditing dynamic endpoint: /api/analyze-report/?id=1" },
     { type: "gate", text: "[SECURITY GATE] Analyzing alerts: 0 Critical / 0 High detected" },
     { type: "grafana", text: "[GRAFANA LOKI] Exporting structured JSON logs -> OK" },
@@ -98,7 +98,7 @@ function Hero() {
             <div className="terminal-screen">
               <div className="target-banner">
                 <span className="target-label">ACTIVE TARGET</span>
-                <span className="target-host">http://16.178.199.228 (Staging Production)</span>
+                <span className="target-host">http://3.105.37.137 (Staging Production)</span>
               </div>
 
               <div className="terminal-log-flow">

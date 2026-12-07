@@ -148,7 +148,8 @@ Required to trigger website scans:
   repository's `Jenkinsfile`.
 - `SCAN_PIPELINE_TOKEN`: shared secret, identical to the Jenkins credential
 - Jenkins Secret Text credentials `SCAN_PIPELINE_TOKEN` and `SCAN_API_BASE_URL`
-  (`SCAN_API_BASE_URL` must be the HTTPS URL reachable from the Jenkins agent)
+  (`SCAN_API_BASE_URL` must be the HTTPS base URL reachable from the Jenkins agent;
+  the pipeline appends the route `/api/scans/<scan_id>/pipeline-result/`)
 - The corresponding service account/API token and `SCAN_PIPELINE_TOKEN` must
   be supplied to Django through the server's secret manager/environment.
 

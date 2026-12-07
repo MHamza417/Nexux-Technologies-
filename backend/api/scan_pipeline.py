@@ -21,13 +21,29 @@ def trigger_scan_pipeline(scan):
             "The configured scan worker is not approved as an isolated execution environment."
         )
 
-    base_url = getattr(settings, "JENKINS_URL", "").rstrip("/")
+    base_url = getattr(settings, "JENKINS_URL", "").strip().rstrip("/")
     job_name = getattr(settings, "JENKINS_SCAN_JOB", "")
     username = getattr(settings, "JENKINS_USER", "")
     token = getattr(settings, "JENKINS_API_TOKEN", "")
     callback_token = getattr(settings, "SCAN_PIPELINE_TOKEN", "")
-    if not all((base_url, job_name, username, token, callback_token)):
-        raise PipelineUnavailable("Jenkins scan pipeline credentials are not configured.")
+    required_settings = (
+        ("JENKINS_URL", base_url),
+        ("JENKINS_SCAN_JOB", job_name),
+        ("JENKINS_USER", username),
+        ("JENKINS_API_TOKEN", token),
+        ("SCAN_PIPELINE_TOKEN", callback_token),
+    )
+    missing_settings = [
+        name
+        for name, value in required_settings
+        if not isinstance(value, str) or not value.strip()
+    ]
+    if missing_settings:
+        raise PipelineUnavailable(
+            "Jenkins scan pipeline configuration is missing required variables: "
+            + ", ".join(missing_settings)
+            + "."
+        )
 
     try:
         parsed_url = urlsplit(base_url)

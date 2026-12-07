@@ -12,6 +12,7 @@ pipeline {
 
     environment {
         TARGET_URL = "${params.SCAN_TARGET}"
+        REPO_URL = "${params.SCAN_TARGET}"
     }
 
     stages {
@@ -64,6 +65,15 @@ pipeline {
                 expression { params.PIPELINE_MODE == 'scan' }
             }
             steps {
+                sh '''
+                    set +x
+
+                    python3 -c 'import os,re,sys; from urllib.parse import urlsplit; kind=os.environ.get("SCAN_TARGET_TYPE",""); target=os.environ.get("TARGET_URL" if kind=="website" else "REPO_URL",""); parsed=urlsplit(target); scheme=parsed.scheme.lower(); port=parsed.port; common=bool(target) and not any(char.isspace() for char in target) and parsed.username is None and parsed.password is None; website=kind=="website" and common and scheme in {"http","https"} and parsed.hostname is not None and not parsed.fragment and port in {None,80 if scheme=="http" else 443}; repository=kind=="repository" and common and scheme=="https" and parsed.hostname=="github.com" and port in {None,443} and not parsed.query and not parsed.fragment and re.fullmatch(r"/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+(?:\.git)?/?",parsed.path) is not None; sys.exit(0 if website or repository else 1)' || {
+                        echo "Invalid scan target: use an HTTP/HTTPS website URL or an HTTPS github.com owner/repository URL."
+                        exit 1
+                    }
+                '''
+
                 withCredentials([
                     string(credentialsId: 'SCAN_PIPELINE_TOKEN', variable: 'SCAN_PIPELINE_TOKEN'),
                     string(credentialsId: 'SCAN_API_BASE_URL', variable: 'SCAN_API_BASE_URL')
@@ -71,13 +81,27 @@ pipeline {
                     sh '''
                         set +x
 
+                        BASE="$(printf '%s' "$SCAN_API_BASE_URL" | tr -d '[:space:]' | sed 's#/*$##')"
+                        case "$BASE" in
+                            http://*|https://*) ;;
+                            *)
+                                echo "Invalid SCAN_API_BASE_URL: must start with http:// or https://." >&2
+                                exit 1
+                                ;;
+                        esac
+
                         CALLBACK_BODY=$(python3 -c 'import json,os; print(json.dumps({"status":"running","target_type":os.environ["SCAN_TARGET_TYPE"],"target":os.environ["SCAN_TARGET"]}))')
 
-                        curl --fail --silent --show-error \
-                            -X POST "$SCAN_API_BASE_URL/api/scans/$SCAN_ID/pipeline-result/" \
+                        if ! curl -g --fail --silent --show-error \
+                            --output /dev/null \
+                            -X POST "$BASE/api/scans/$SCAN_ID/pipeline-result/" \
                             -H "X-Scan-Pipeline-Token: $SCAN_PIPELINE_TOKEN" \
                             -H "Content-Type: application/json" \
-                            --data "$CALLBACK_BODY"
+                            --data "$CALLBACK_BODY" \
+                            2>/dev/null; then
+                            echo "Failed to notify Django that the scan has started."
+                            exit 1
+                        fi
                     '''
                 }
             }
@@ -104,7 +128,7 @@ pipeline {
                     dir('submitted-source') {
                         deleteDir()
 
-                        sh 'git clone --depth 1 --single-branch -- "$SCAN_TARGET" .'
+                        sh 'git clone --depth 1 --single-branch -- "$REPO_URL" .'
 
                         def projectDirectory = pwd()
 
@@ -220,15 +244,28 @@ pipeline {
                     sh '''
                         set +x
 
-                        HTTP_STATUS=$(curl -s -o django_scan_response.json -w "%{http_code}" -X POST \
-                            "$SCAN_API_BASE_URL/api/scans/$SCAN_ID/pipeline-result/" \
+                        BASE="$(printf '%s' "$SCAN_API_BASE_URL" | tr -d '[:space:]' | sed 's#/*$##')"
+                        case "$BASE" in
+                            http://*|https://*) ;;
+                            *)
+                                echo "Invalid SCAN_API_BASE_URL: must start with http:// or https://." >&2
+                                exit 1
+                                ;;
+                        esac
+
+                        if ! HTTP_STATUS=$(curl -g -s -o django_scan_response.json -w "%{http_code}" -X POST \
+                            "$BASE/api/scans/$SCAN_ID/pipeline-result/" \
                             --connect-timeout 10 \
                             --max-time 300 \
                             --retry 2 \
                             --retry-delay 5 \
                             -H "X-Scan-Pipeline-Token: $SCAN_PIPELINE_TOKEN" \
                             -H "Content-Type: application/json" \
-                            --data-binary @scan-result.json)
+                            --data-binary @scan-result.json \
+                            2>/dev/null); then
+                            echo "Failed to send the scan report to Django."
+                            exit 1
+                        fi
 
                         if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
                             echo "Django rejected the scan result (HTTP $HTTP_STATUS)."
@@ -274,7 +311,7 @@ pipeline {
                 sshagent(credentials: ['app-server-ssh']) {
                     sh '''
                         set -e
-                        ssh -o StrictHostKeyChecking=accept-new ubuntu@16.178.199.228 \
+                        ssh -o StrictHostKeyChecking=accept-new ubuntu@3.105.37.137 \
                             'cd /home/ubuntu/Nexux-Technologies- && git pull --ff-only origin main && docker compose build backend frontend && docker compose up -d --no-deps --force-recreate backend frontend && docker image prune -f'
                     '''
                 }
@@ -292,14 +329,23 @@ pipeline {
                     ]) {
                         sh '''
                             set +x
+                            BASE="$(printf '%s' "$SCAN_API_BASE_URL" | tr -d '[:space:]' | sed 's#/*$##')"
+                            case "$BASE" in
+                                http://*|https://*) ;;
+                                *)
+                                    echo "Invalid SCAN_API_BASE_URL: must start with http:// or https://." >&2
+                                    exit 1
+                                    ;;
+                            esac
 
                             CALLBACK_BODY=$(python3 -c 'import json,os; print(json.dumps({"status":"failed","error":"The isolated scanner pipeline failed. Check the restricted Jenkins build log.","target_type":os.environ.get("SCAN_TARGET_TYPE",""),"target":os.environ.get("SCAN_TARGET","")}))')
 
-                            curl --silent --show-error \
-                                -X POST "$SCAN_API_BASE_URL/api/scans/$SCAN_ID/pipeline-result/" \
+                            curl -g --silent --show-error --output /dev/null \
+                                -X POST "$BASE/api/scans/$SCAN_ID/pipeline-result/" \
                                 -H "X-Scan-Pipeline-Token: $SCAN_PIPELINE_TOKEN" \
                                 -H "Content-Type: application/json" \
                                 --data "$CALLBACK_BODY" \
+                                2>/dev/null \
                                 || true
                         '''
                     }
