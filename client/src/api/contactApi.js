@@ -1,6 +1,6 @@
-const API_URL = import.meta.env.VITE_API_URL 
-  ? `${import.meta.env.VITE_API_URL}/api/contact/` 
-  : 'http://localhost:5000/api/contact/';
+const API_URL = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api/contact/`
+  : '/api/contact/';
 
 export const sendContactMessage = async (formData) => {
   try {

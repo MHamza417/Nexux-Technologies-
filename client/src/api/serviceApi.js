@@ -1,6 +1,6 @@
-const API_URL = import.meta.env.VITE_API_URL 
-  ? `${import.meta.env.VITE_API_URL}/api/services/` 
-  : 'http://localhost:5000/api/services/';
+const API_URL = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/+$/, '')}/api/services/`
+  : '/api/services/';
 
 export const getServices = async () => {
   try {
