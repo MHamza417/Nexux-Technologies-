@@ -159,10 +159,19 @@ use this setting over an untrusted network. The authenticated integrations
 health check is `GET /api/integrations/health/` and reports Jenkins and
 SonarQube reachability without exposing tokens.
 
-Website scans currently run only ZAP's passive `zap-baseline.py`; no active ZAP
-or SQLMap execution path is provided. The `authorized` submission field is a
-user attestation, not independent proof of target ownership. Do not enable
-active scanning or SQLMap without a separate verified-ownership gate.
+Website scans use their validated `SCAN_TARGET` URL as the ZAP target. Repository
+scans use `SCAN_TARGET` only to clone the GitHub repository for SonarQube; they
+do not treat that repository URL as a live website. An optional Jenkins
+environment variable `ZAP_REPOSITORY_TARGET_URL` can configure a separate,
+authorized website for an additional passive ZAP baseline scan during
+repository builds. If it is unset, the ZAP stage reports a successful skip.
+That optional repository ZAP report is archived in Jenkins; the scan callback
+continues to submit the SonarQube report for the repository scan.
+
+ZAP uses the passive `zap-baseline.py` path; no active ZAP or SQLMap execution
+path is provided. The `authorized` submission field is a user attestation, not
+independent proof of target ownership. Do not enable active scanning or SQLMap
+without a separate verified-ownership gate.
 
 The website's scope section reflects these limits: a completed baseline scan
 reports only what its limited crawl and passive rules observed; it is not a

@@ -166,8 +166,7 @@ pipeline {
             when {
                 beforeAgent true
                 expression {
-                    params.PIPELINE_MODE == 'scan' &&
-                    params.SCAN_TARGET_TYPE == 'website'
+                    params.PIPELINE_MODE == 'scan'
                 }
             }
             agent {
@@ -177,45 +176,93 @@ pipeline {
                 timeout(time: 30, unit: 'MINUTES')
             }
             steps {
-                sh '''
-                    set -e
+                script {
+                    def zapTargetUrl
+                    if (params.SCAN_TARGET_TYPE == 'website') {
+                        zapTargetUrl = params.SCAN_TARGET
+                    } else {
+                        zapTargetUrl = env.ZAP_REPOSITORY_TARGET_URL
+                    }
 
-                    echo "Preparing ZAP reports directory..."
+                    if (!zapTargetUrl?.trim()) {
+                        echo 'Skipping OWASP ZAP Scan: no ZAP_REPOSITORY_TARGET_URL is configured for this repository scan.'
+                    } else {
+                        withEnv(["ZAP_TARGET_URL=${zapTargetUrl}"]) {
+                            sh '''
+                                set -e
 
-                    mkdir -p zap-reports
-                    chmod 777 zap-reports
+                                python3 -c '
+import os
+import sys
+from urllib.parse import urlsplit
 
-                    echo "Starting OWASP ZAP Baseline scan (limited crawl and passive rules)..."
+target = os.environ.get("ZAP_TARGET_URL", "")
+valid = False
+try:
+    parsed = urlsplit(target)
+    port = parsed.port
+    valid = (
+        bool(target)
+        and not any(char.isspace() for char in target)
+        and parsed.scheme.lower() in {"http", "https"}
+        and parsed.hostname is not None
+        and parsed.username is None
+        and parsed.password is None
+        and not parsed.fragment
+        and port in {None, 80 if parsed.scheme.lower() == "http" else 443}
+    )
+except ValueError:
+    pass
 
-                    set +e
-                    docker run --rm \
-                        -u root \
-                        -v "$(pwd)/zap-reports:/zap/wrk" \
-                        ghcr.io/zaproxy/zaproxy:stable \
-                        zap-baseline.py \
-                        -t "$TARGET_URL" \
-                        -r report.html \
-                        -J report.json
-                    zap_status=$?
-                    set -e
+sys.exit(0 if valid else 1)
+' || {
+                                    echo "Invalid ZAP target URL: use an HTTP/HTTPS URL without credentials or a fragment."
+                                    exit 1
+                                }
 
-                    if [ "$zap_status" -gt 2 ]; then
-                        echo "ZAP failed to complete (exit code $zap_status)."
-                        exit 1
-                    fi
-                    if [ ! -s zap-reports/report.json ]; then
-                        echo "ZAP did not produce a non-empty JSON report."
-                        exit 1
-                    fi
+                                echo "Preparing ZAP reports directory..."
+                                mkdir -p zap-reports
+                                chmod 777 zap-reports
 
-                    docker run --rm -u root -v "$PWD/zap-reports:/zap/wrk" --entrypoint chown ghcr.io/zaproxy/zaproxy:stable -R $(id -u):$(id -g) /zap/wrk
-                    echo "ZAP Baseline report generated (exit code $zap_status)."
+                                echo "Starting OWASP ZAP Baseline scan (limited crawl and passive rules)..."
 
-                    ls -lah zap-reports
-                '''
+                                set +e
+                                docker run --rm \
+                                    -u root \
+                                    -v "$(pwd)/zap-reports:/zap/wrk" \
+                                    ghcr.io/zaproxy/zaproxy:stable \
+                                    zap-baseline.py \
+                                    -t "$ZAP_TARGET_URL" \
+                                    -r report.html \
+                                    -J report.json
+                                zap_status=$?
+                                set -e
 
-                stash name: 'intellisecops-zap-report',
-                    includes: 'zap-reports/report.json'
+                                if [ "$zap_status" -gt 2 ]; then
+                                    echo "ZAP failed to complete (exit code $zap_status)."
+                                    exit 1
+                                fi
+                                if [ ! -s zap-reports/report.json ]; then
+                                    echo "ZAP did not produce a non-empty JSON report."
+                                    exit 1
+                                fi
+
+                                docker run --rm -u root -v "$PWD/zap-reports:/zap/wrk" --entrypoint chown ghcr.io/zaproxy/zaproxy:stable -R "$(id -u):$(id -g)" /zap/wrk
+                                echo "ZAP Baseline report generated (exit code $zap_status)."
+
+                                ls -lah zap-reports
+                            '''
+
+                            if (params.SCAN_TARGET_TYPE == 'website') {
+                                stash name: 'intellisecops-zap-report',
+                                    includes: 'zap-reports/report.json'
+                            } else {
+                                archiveArtifacts artifacts: 'zap-reports/*',
+                                    allowEmptyArchive: false
+                            }
+                        }
+                    }
+                }
             }
         }
 
