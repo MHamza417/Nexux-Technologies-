@@ -148,7 +148,7 @@ pipeline {
                                           -Dsonar.scm.disabled=true
                                     """
 
-                                    sh 'python3 ../scripts/sonar_issues_report.py > ../scan-result.json'
+                                    sh 'python3 "$WORKSPACE/scripts/sonar_issues_report.py" > "$WORKSPACE/scan-result.json"'
                                 }
                             }
                         }

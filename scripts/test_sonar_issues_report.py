@@ -34,6 +34,37 @@ class SonarReportTests(unittest.TestCase):
         )
         self.assertEqual(json.loads(output.getvalue())["report"]["issues"], [])
 
+    def test_main_reports_http_policy_failure_without_revealing_token(self):
+        environment = {
+            "SONAR_HOST_URL": "http://sonar.example",
+            "SONAR_TOKEN": "secret-token",
+            "SONAR_PROJECT_KEY": "scan-uuid",
+            "SONAR_PROJECT_DIRECTORY": "/workspace/submitted-source",
+        }
+
+        with patch.dict(os.environ, environment, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "SONAR_API_ALLOW_INSECURE=true"):
+                main()
+
+    @patch("sonar_issues_report.fetch_issues", return_value=[])
+    @patch("sonar_issues_report.wait_for_analysis")
+    def test_main_accepts_url_and_project_path_fallbacks(
+        self, wait_for_analysis_mock, _fetch_issues_mock
+    ):
+        environment = {
+            "SONAR_URL": "https://sonar.example",
+            "SONAR_AUTH_TOKEN": "secret-token",
+            "SONAR_PROJECT_KEY": "scan-uuid",
+            "SONAR_PROJECT_PATH": "/workspace/submitted-source",
+        }
+        with patch.dict(os.environ, environment, clear=True):
+            with redirect_stdout(io.StringIO()):
+                main()
+
+        wait_for_analysis_mock.assert_called_once_with(
+            "https://sonar.example", "secret-token", "/workspace/submitted-source"
+        )
+
     @patch("sonar_issues_report.api_get")
     def test_fetch_issues_collects_all_pages(self, api_get):
         api_get.side_effect = [

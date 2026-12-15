@@ -128,23 +128,38 @@ def wait_for_analysis(server_url, token, project_directory):
 
 
 def main():
-    server_url = os.environ.get("SONAR_HOST_URL", "")
+    server_url = os.environ.get("SONAR_HOST_URL") or os.environ.get("SONAR_URL", "")
     token = os.environ.get("SONAR_AUTH_TOKEN") or os.environ.get("SONAR_TOKEN", "")
     project_key = os.environ.get("SONAR_PROJECT_KEY", "")
-    project_directory = os.environ.get("SONAR_PROJECT_DIRECTORY", "")
+    project_directory = (
+        os.environ.get("SONAR_PROJECT_DIRECTORY")
+        or os.environ.get("SONAR_PROJECT_PATH")
+        or os.getcwd()
+    )
+    if not server_url:
+        raise RuntimeError("SonarQube URL is missing (set SONAR_HOST_URL).")
     parsed_server = urlsplit(server_url)
     if (
         parsed_server.scheme not in {"http", "https"}
         or not parsed_server.hostname
         or parsed_server.username
         or parsed_server.password
-        or (parsed_server.scheme != "https"
-            and os.environ.get("SONAR_API_ALLOW_INSECURE") != "true")
-        or not token
-        or not project_key
-        or not project_directory
     ):
-        raise RuntimeError("SonarQube URL, token, project key, and project path are required.")
+        raise RuntimeError("SONAR_HOST_URL must be a valid HTTP(S) URL without embedded credentials.")
+    if (
+        parsed_server.scheme != "https"
+        and os.environ.get("SONAR_API_ALLOW_INSECURE") != "true"
+    ):
+        raise RuntimeError(
+            "SonarQube uses HTTP; set SONAR_API_ALLOW_INSECURE=true only for a "
+            "restricted private network."
+        )
+    if not token:
+        raise RuntimeError("SonarQube token is missing (set SONAR_AUTH_TOKEN or SONAR_TOKEN).")
+    if not project_key:
+        raise RuntimeError("SonarQube project key is missing (set SONAR_PROJECT_KEY).")
+    if not project_directory:
+        raise RuntimeError("SonarQube project path is missing.")
 
     wait_for_analysis(server_url, token, project_directory)
     report = {
