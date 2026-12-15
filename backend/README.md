@@ -226,14 +226,15 @@ record's exact target and target type.
 
 The SonarQube server configured in Jenkins must be reachable from the isolated
 agent. Prefer HTTPS. If the approved SonarQube service is reachable only over
-HTTP on a private network, set `SONAR_API_ALLOW_INSECURE=true` in the Jenkins
-agent environment only after restricting that network and protecting its
-traffic. Configure the Jenkins SonarQube installation named `SonarQube` with
-its server URL and analysis credentials, and add a Secret Text credential with
-ID `SONAR_TOKEN` for the report-export API token. The pipeline passes this
-credential only through Jenkins credential binding; the exporter also accepts
-the SonarQube plugin's `SONAR_AUTH_TOKEN` environment variable. The checked-in
-Jenkins pipeline also requires Secret Text credentials
+HTTP on a private, access-controlled network, the repository-report stage sets
+`SONAR_API_ALLOW_INSECURE=true` for the exporter. Use this only after
+restricting the network path and protecting SonarQube traffic; the setting does
+not encrypt HTTP. Configure the Jenkins SonarQube installation named
+`SonarQube` with its server URL and analysis credentials, and add a Secret Text
+credential with ID `SONAR_TOKEN` for the report-export API token. The pipeline
+passes this credential only through Jenkins credential binding; the exporter
+also accepts the SonarQube plugin's `SONAR_AUTH_TOKEN` environment variable.
+The checked-in Jenkins pipeline also requires Secret Text credentials
 `SCAN_PIPELINE_TOKEN` (same value as Django) and `SCAN_API_BASE_URL`; deployment
 also requires the existing `GEMINI_API_KEY` credential and Secret Text
 credentials `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and

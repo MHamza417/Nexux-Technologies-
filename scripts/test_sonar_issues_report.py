@@ -48,6 +48,27 @@ class SonarReportTests(unittest.TestCase):
 
     @patch("sonar_issues_report.fetch_issues", return_value=[])
     @patch("sonar_issues_report.wait_for_analysis")
+    def test_main_allows_http_when_explicitly_configured(
+        self, wait_for_analysis_mock, _fetch_issues_mock
+    ):
+        environment = {
+            "SONAR_HOST_URL": "http://sonar.example",
+            "SONAR_TOKEN": "secret-token",
+            "SONAR_PROJECT_KEY": "scan-uuid",
+            "SONAR_PROJECT_DIRECTORY": "/workspace/submitted-source",
+            "SONAR_API_ALLOW_INSECURE": "true",
+        }
+
+        with patch.dict(os.environ, environment, clear=True):
+            with redirect_stdout(io.StringIO()):
+                main()
+
+        wait_for_analysis_mock.assert_called_once_with(
+            "http://sonar.example", "secret-token", "/workspace/submitted-source"
+        )
+
+    @patch("sonar_issues_report.fetch_issues", return_value=[])
+    @patch("sonar_issues_report.wait_for_analysis")
     def test_main_accepts_url_and_project_path_fallbacks(
         self, wait_for_analysis_mock, _fetch_issues_mock
     ):
