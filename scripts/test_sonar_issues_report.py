@@ -1,12 +1,39 @@
+import io
+import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from sonar_issues_report import fetch_issues, wait_for_analysis
+from sonar_issues_report import fetch_issues, main, wait_for_analysis
 
 
 class SonarReportTests(unittest.TestCase):
+    @patch("sonar_issues_report.fetch_issues", return_value=[])
+    @patch("sonar_issues_report.wait_for_analysis")
+    def test_main_accepts_sonar_token_environment_variable(
+        self, wait_for_analysis_mock, _fetch_issues_mock
+    ):
+        environment = {
+            "SONAR_HOST_URL": "https://sonar.example",
+            "SONAR_TOKEN": "secret-token",
+            "SONAR_PROJECT_KEY": "scan-uuid",
+            "SONAR_PROJECT_DIRECTORY": "/workspace/submitted-source",
+            "SCAN_TARGET_TYPE": "repository",
+            "SCAN_TARGET": "https://github.com/example/repository",
+        }
+        output = io.StringIO()
+
+        with patch.dict(os.environ, environment, clear=True):
+            with redirect_stdout(output):
+                main()
+
+        wait_for_analysis_mock.assert_called_once_with(
+            "https://sonar.example", "secret-token", "/workspace/submitted-source"
+        )
+        self.assertEqual(json.loads(output.getvalue())["report"]["issues"], [])
+
     @patch("sonar_issues_report.api_get")
     def test_fetch_issues_collects_all_pages(self, api_get):
         api_get.side_effect = [

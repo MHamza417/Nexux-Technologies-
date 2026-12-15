@@ -137,15 +137,19 @@ pipeline {
                             "SONAR_PROJECT_DIRECTORY=${projectDirectory}"
                         ]) {
                             withSonarQubeEnv('SonarQube') {
-                                sh """
-                                    "${scannerHome}/bin/sonar-scanner" \
-                                      -Dsonar.projectKey="\$SONAR_PROJECT_KEY" \
-                                      -Dsonar.projectName="\$SONAR_PROJECT_KEY" \
-                                      -Dsonar.sources=. \
-                                      -Dsonar.scm.disabled=true
-                                """
+                                withCredentials([
+                                    string(credentialsId: 'SONAR_TOKEN', variable: 'SONAR_TOKEN')
+                                ]) {
+                                    sh """
+                                        "${scannerHome}/bin/sonar-scanner" \
+                                          -Dsonar.projectKey="\$SONAR_PROJECT_KEY" \
+                                          -Dsonar.projectName="\$SONAR_PROJECT_KEY" \
+                                          -Dsonar.sources=. \
+                                          -Dsonar.scm.disabled=true
+                                    """
 
-                                sh 'python3 ../scripts/sonar_issues_report.py > ../scan-result.json'
+                                    sh 'python3 ../scripts/sonar_issues_report.py > ../scan-result.json'
+                                }
                             }
                         }
                     }

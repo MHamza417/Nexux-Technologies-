@@ -129,7 +129,7 @@ def wait_for_analysis(server_url, token, project_directory):
 
 def main():
     server_url = os.environ.get("SONAR_HOST_URL", "")
-    token = os.environ.get("SONAR_AUTH_TOKEN", "")
+    token = os.environ.get("SONAR_AUTH_TOKEN") or os.environ.get("SONAR_TOKEN", "")
     project_key = os.environ.get("SONAR_PROJECT_KEY", "")
     project_directory = os.environ.get("SONAR_PROJECT_DIRECTORY", "")
     parsed_server = urlsplit(server_url)
