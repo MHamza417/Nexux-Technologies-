@@ -1,3 +1,5 @@
+name: docker
+
 on:
   workflow_dispatch:
   push:
@@ -24,3 +26,22 @@ jobs:
           context: ${{ matrix.context }}
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/intellisecops-${{ matrix.name }}:${{ github.sha }}
+
+  staging:
+    needs: build
+    runs-on: self-hosted
+    steps:
+      - name: Deploy to staging VM
+        run: |
+          cd ~/staging
+          export TAG=${{ github.sha }}
+          docker compose pull
+          docker compose up -d
+          docker compose ps
+
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: echo "Approved for production - ${{ github.sha }}"
